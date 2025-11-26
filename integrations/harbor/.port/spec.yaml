@@ -10,20 +10,20 @@ features:
       - kind: harbor-repository
       - kind: harbor-artifact
 configurations:
-  - name: harborUrl
+  - name: harbor_url
     required: true
     type: url
     description: Harbor instance URL (e.g., https://harbor.example.com)
-  - name: harborUsername
+  - name: harbor_username
     required: true
     type: string
     description: Harbor username (admin or robot account)
-  - name: harborPassword
+  - name: harbor_password
     required: true
     type: string
     sensitive: true
     description: Harbor password or robot token
-  - name: webhookSecret
+  - name: webhook_secret
     type: string
     description: Optional secret used to verify incoming webhook requests from Harbor
     sensitive: true

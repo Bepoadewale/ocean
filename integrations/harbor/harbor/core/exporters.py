@@ -2,22 +2,22 @@ from typing import AsyncGenerator, List, Dict, Any
 import asyncio
 from loguru import logger
 from port_ocean.utils.cache import cache_iterator_result
+from port_ocean.core.ocean_types import RAW_ITEM
 from harbor.clients.harbor_client import HarborClient
+from harbor.core.abstract_exporter import AbstractHarborExporter
+from harbor.core.options import ListProjectOptions, ListUserOptions, ListRepositoryOptions, ListArtifactOptions
 
 
-class BaseExporter:
-    def __init__(self, client: HarborClient):
-        self.client = client
-        
-    async def get_paginated_resources(self, selector: Dict[str, Any] = None) -> AsyncGenerator[List[Dict[str, Any]], None]:
-        raise NotImplementedError("Subclasses must implement get_paginated_resources")
-
-
-class ProjectExporter(BaseExporter):
+class ProjectExporter(AbstractHarborExporter[HarborClient]):
+    
+    async def get_resource(self, options: Any) -> RAW_ITEM:
+        project_name = options.get("name")
+        projects = await self.client.get_projects(name=project_name)
+        return projects[0] if projects else None
     @cache_iterator_result()
-    async def get_paginated_resources(self, selector: Dict[str, Any] = None) -> AsyncGenerator[List[Dict[str, Any]], None]:
+    async def get_paginated_resources(self, options: ListProjectOptions) -> AsyncGenerator[List[Dict[str, Any]], None]:
         logger.info("Starting Harbor projects export")
-        filters = selector or {}
+        filters = options or {}
         
         page = 1
         while True:
@@ -34,11 +34,16 @@ class ProjectExporter(BaseExporter):
             page += 1
 
 
-class UserExporter(BaseExporter):
+class UserExporter(AbstractHarborExporter[HarborClient]):
+    
+    async def get_resource(self, options: Any) -> RAW_ITEM:
+        username = options.get("username")
+        users = await self.client.get_users(username=username)
+        return users[0] if users else None
     @cache_iterator_result()
-    async def get_paginated_resources(self, selector: Dict[str, Any] = None) -> AsyncGenerator[List[Dict[str, Any]], None]:
+    async def get_paginated_resources(self, options: ListUserOptions) -> AsyncGenerator[List[Dict[str, Any]], None]:
         logger.info("Starting Harbor users export")
-        filters = selector or {}
+        filters = options or {}
         
         page = 1
         while True:
@@ -56,18 +61,27 @@ class UserExporter(BaseExporter):
             page += 1
 
 
-class RepositoryExporter(BaseExporter):
+class RepositoryExporter(AbstractHarborExporter[HarborClient]):
+    
+    async def get_resource(self, options: Any) -> RAW_ITEM:
+        project_name = options.get("project_name")
+        repo_name = options.get("repository_name")
+        if project_name and repo_name:
+            repos = await self.client.get_repositories(project_name, name=repo_name)
+            return repos[0] if repos else None
+        return None
     @cache_iterator_result()
-    async def get_paginated_resources(self, selector: Dict[str, Any] = None) -> AsyncGenerator[List[Dict[str, Any]], None]:
+    async def get_paginated_resources(self, options: ListRepositoryOptions) -> AsyncGenerator[List[Dict[str, Any]], None]:
         logger.info("Starting Harbor repositories export")
-        filters = selector or {}
+        filters = options or {}
         project_name = filters.get("project_name")
         
         if project_name:
             # Export repositories for specific project
             page = 1
             while True:
-                repos = await self.client.get_repositories(project_name, page=page, **filters)
+                repo_filters = {k: v for k, v in filters.items() if k != "project_name"}
+                repos = await self.client.get_repositories(project_name, page=page, **repo_filters)
                 if not repos:
                     break
                 
@@ -103,7 +117,8 @@ class RepositoryExporter(BaseExporter):
                     try:
                         page = 1
                         while True:
-                            repos = await self.client.get_repositories(project["name"], page=page, **filters)
+                            repo_filters = {k: v for k, v in filters.items() if k != "project_name"}
+                            repos = await self.client.get_repositories(project["name"], page=page, **repo_filters)
                             if not repos:
                                 break
                             for repo in repos:
@@ -134,11 +149,20 @@ class RepositoryExporter(BaseExporter):
                     yield all_repos
 
 
-class ArtifactExporter(BaseExporter):
+class ArtifactExporter(AbstractHarborExporter[HarborClient]):
+    
+    async def get_resource(self, options: Any) -> RAW_ITEM:
+        project_name = options.get("project_name")
+        repo_name = options.get("repository_name")
+        digest = options.get("digest")
+        if project_name and repo_name and digest:
+            artifacts = await self.client.get_artifacts(project_name, repo_name, digest=digest)
+            return artifacts[0] if artifacts else None
+        return None
     @cache_iterator_result()
-    async def get_paginated_resources(self, selector: Dict[str, Any] = None) -> AsyncGenerator[List[Dict[str, Any]], None]:
+    async def get_paginated_resources(self, options: ListArtifactOptions) -> AsyncGenerator[List[Dict[str, Any]], None]:
         logger.info("Starting Harbor artifacts export")
-        filters = selector or {}
+        filters = options or {}
         project_name = filters.get("project_name")
         repository_name = filters.get("repository_name")
         

@@ -41,3 +41,11 @@ coverage.xml
 .mypy_cache/
 .dmypy.json
 dmypy.json
+
+# Testing files
+.env.test
+harbor/
+harbor-*.tgz
+test-setup.sh
+test-containers.sh
+test-integration.sh

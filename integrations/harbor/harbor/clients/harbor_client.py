@@ -42,9 +42,9 @@ class HarborClient:
     ) -> List[Dict[str, Any]]:
         params = {"page": page, "page_size": page_size}
         
-        if "visibility" in filters:
+        if "visibility" in filters and filters["visibility"]:
             params["public"] = filters["visibility"] == "public"
-        if "owner" in filters:
+        if "owner" in filters and filters["owner"]:
             params["owner"] = filters["owner"]
             
         projects = await self._make_request("projects", params)
